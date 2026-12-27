@@ -1067,12 +1067,12 @@ export function HomePage({
                 Unlock Full Access
               </p>
               <h3 className="font-display text-2xl md:text-3xl font-semibold">
-                Want to see more opportunities across all 7 categories?
+                Want to see more opportunities across all 8 categories?
               </h3>
               <p className="text-sm text-[#C8D4CB] leading-relaxed">
-                Register free with your email or Google account to unlock every grant, scholarship,
-                job, fellowship, training, call, and event — plus direct official application links,
-                deadline reminders, and saved AI Studio drafts.
+                Register free with your Google account to unlock every grant, scholarship, job,
+                fellowship, training, call, event, and International Day update — plus direct
+                official application links, deadline reminders, and saved NGO Studio drafts.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 shrink-0">

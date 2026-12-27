@@ -1,9 +1,13 @@
 User-agent: *
 Allow: /
 Allow: /opportunities
+Allow: /opportunities/international-days
 Allow: /resources
+Allow: /ngo-studio
 Allow: /ai-assistant
 Allow: /about
+Allow: /privacy
+Allow: /terms
 Allow: /submit
 Disallow: /dashboard
 Disallow: /admin

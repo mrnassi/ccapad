@@ -1,4 +1,4 @@
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import compression from 'compression';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -6,7 +6,6 @@ import fs from 'fs';
 import rateLimit from 'express-rate-limit';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
-import { createServer as createViteServer } from 'vite';
 import {
   INITIAL_GROUNDING_SOURCES,
   INITIAL_ONLINE_OPPORTUNITIES,
@@ -53,6 +52,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 app.use(compression({ threshold: 1024 }));
 const defaultJsonParser = express.json({ limit: '1mb' });
 app.use((req, res, next) => {
@@ -60,10 +60,14 @@ app.use((req, res, next) => {
   return defaultJsonParser(req, res, next);
 });
 
-// Security headers suitable for AI Studio iframe preview
+// Security headers suitable for both AI Studio iframe preview and standalone production hosting
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (isProd) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
 
@@ -218,6 +222,7 @@ app.get('/sitemap.xml', (req: Request, res: Response) => {
     '/opportunities/training',
     '/opportunities/calls',
     '/opportunities/events',
+    '/opportunities/international-days',
     '/resources',
     '/ai-assistant',
     '/ngo-studio',
@@ -248,9 +253,13 @@ app.get('/robots.txt', (req: Request, res: Response) => {
   res.send(`User-agent: *
 Allow: /
 Allow: /opportunities
+Allow: /opportunities/international-days
 Allow: /resources
+Allow: /ngo-studio
 Allow: /ai-assistant
 Allow: /about
+Allow: /privacy
+Allow: /terms
 Allow: /submit
 Disallow: /dashboard
 Disallow: /admin
@@ -2215,6 +2224,26 @@ startDailyRefreshScheduler();
 
 // ---- Serve Vite / Static ----
 async function startServer() {
+  // Clean 404 JSON for unmatched /api/* endpoints (never fall through to SPA index.html)
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // Global error handler (handles malformed JSON cleanly without leaking stack traces)
+  app.use((err: { type?: string; status?: number; message?: string }, req: Request, res: Response, _next: NextFunction) => {
+    if (err?.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'Invalid JSON request payload.' });
+    }
+    const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+    if (!isProd) {
+      console.error(`Request error on ${req.method} ${req.path}:`, err?.message || err);
+    }
+    if (req.path.startsWith('/api/')) {
+      return res.status(status).json({ error: status === 500 ? 'Internal server error. Please try again.' : err?.message || 'Request failed.' });
+    }
+    return res.status(status).send('Something went wrong. Please refresh the page.');
+  });
+
   // Cache bundled/optimized local photos cleanly across dev & preview
   app.use('/src/assets/images', (_req, res, next) => {
     res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -2222,6 +2251,7 @@ async function startServer() {
   });
 
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -2230,7 +2260,7 @@ async function startServer() {
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
     const indexPath = path.join(distPath, 'index.html');
-    if (fs.existsSync(distPath)) {
+    if (fs.existsSync(distPath) && fs.existsSync(indexPath)) {
       app.use(
         '/assets',
         express.static(path.join(distPath, 'assets'), {
@@ -2254,12 +2284,22 @@ async function startServer() {
         res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(indexPath);
       });
+    } else {
+      console.error('Production build not found in ./dist. Run "npm run build" before "npm start".');
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CCAPAD Opportunity Hub running on http://localhost:${PORT}`);
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`CCAPAD Opportunity Hub (${isProd ? 'production' : 'development'}) running on http://localhost:${PORT}`);
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`Received ${signal}. Shutting down gracefully...`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {
