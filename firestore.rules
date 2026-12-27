@@ -1,0 +1,749 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Security Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+    function isBootstrappedSuperAdmin() {
+      return isVerified() && request.auth.token.email == 'dejosmayor@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrappedSuperAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin'
+      );
+    }
+    function isSafeUrl(val) {
+      return val is string && (
+        val.size() == 0 ||
+        (val.size() <= 500 && (val.matches('^https://.*') || val.matches('^http://.*')))
+      );
+    }
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+    function isOptStringArray(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 200 &&
+        isOptString(data, 'displayName', 120) &&
+        data.role in ['super_admin', 'admin', 'editor', 'reviewer'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'accountType', 'role', 'suspended', 'createdAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'accountType', 'role', 'suspended',
+          'country', 'state', 'address', 'phoneNumber', 'educationLevel', 'interests', 'preferredCategories', 'careerInterests',
+          'organisationName', 'organisationEmail', 'organisationWebsite', 'registrationStatus',
+          'cacNumber', 'yearEstablished', 'organisationSize', 'organisationType',
+          'targetBeneficiaries', 'previousExperience', 'organisationDescription',
+          'emailReminders', 'newsletterOptIn', 'consentAccepted', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.accountType in ['individual', 'ngo'] &&
+        data.role in ['user', 'reviewer', 'editor', 'admin', 'super_admin'] &&
+        data.suspended is bool &&
+        isOptString(data, 'country', 80) &&
+        isOptString(data, 'state', 80) &&
+        isOptString(data, 'address', 300) &&
+        isOptString(data, 'phoneNumber', 40) &&
+        isOptString(data, 'educationLevel', 80) &&
+        isOptStringArray(data, 'interests', 15) &&
+        isOptStringArray(data, 'preferredCategories', 10) &&
+        isOptString(data, 'careerInterests', 400) &&
+        isOptString(data, 'organisationName', 180) &&
+        isOptString(data, 'organisationEmail', 200) &&
+        (!('organisationWebsite' in data) || isSafeUrl(data.organisationWebsite)) &&
+        isOptString(data, 'registrationStatus', 80) &&
+        isOptString(data, 'cacNumber', 60) &&
+        isOptString(data, 'yearEstablished', 10) &&
+        isOptString(data, 'organisationSize', 60) &&
+        isOptString(data, 'organisationType', 80) &&
+        isOptString(data, 'targetBeneficiaries', 300) &&
+        isOptString(data, 'previousExperience', 1000) &&
+        isOptString(data, 'organisationDescription', 1500) &&
+        isOptBool(data, 'emailReminders') &&
+        isOptBool(data, 'newsletterOptIn') &&
+        isOptBool(data, 'consentAccepted');
+    }
+
+    function isValidOpportunity(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'shortDescription', 'fullDescription', 'category',
+          'organisation', 'nigeriaEligibility', 'verificationStatus', 'status',
+          'published', 'featured', 'isDemo', 'createdBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'title', 'shortDescription', 'fullDescription', 'category', 'subcategory',
+          'organisation', 'countryOfOrigin', 'eligibleCountries', 'nigeriaEligibility',
+          'applicationType', 'targetAudience', 'orgEligibility', 'individualEligibility',
+          'minQualification', 'ageRequirement', 'fundingAmount', 'currency', 'fundingType',
+          'benefits', 'requiredDocuments', 'applicationInstructions', 'openingDate', 'deadline',
+          'sourceUrl', 'applicationUrl', 'sourcePublicationDate', 'dateDiscovered', 'lastCheckedDate',
+          'verificationStatus', 'status', 'featured', 'published', 'isDemo', 'tags',
+          'educationLevel', 'workMode', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 160 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 220 &&
+        data.shortDescription is string && data.shortDescription.size() <= 400 &&
+        data.fullDescription is string && data.fullDescription.size() <= 8000 &&
+        data.category in ['Grants', 'Scholarships', 'Jobs', 'Fellowships', 'Training', 'Calls', 'Events', 'International Days'] &&
+        isOptString(data, 'subcategory', 120) &&
+        data.organisation is string && data.organisation.size() >= 2 && data.organisation.size() <= 180 &&
+        isOptString(data, 'countryOfOrigin', 100) &&
+        isOptStringArray(data, 'eligibleCountries', 20) &&
+        data.nigeriaEligibility in ['Eligible', 'Potentially eligible', 'Not eligible', 'Not specified by the source'] &&
+        isOptString(data, 'applicationType', 80) &&
+        isOptStringArray(data, 'targetAudience', 10) &&
+        isOptString(data, 'orgEligibility', 1000) &&
+        isOptString(data, 'individualEligibility', 1000) &&
+        isOptString(data, 'minQualification', 200) &&
+        isOptString(data, 'ageRequirement', 120) &&
+        isOptString(data, 'fundingAmount', 120) &&
+        isOptString(data, 'currency', 20) &&
+        isOptString(data, 'fundingType', 80) &&
+        isOptStringArray(data, 'benefits', 15) &&
+        isOptStringArray(data, 'requiredDocuments', 15) &&
+        isOptString(data, 'applicationInstructions', 2500) &&
+        isOptString(data, 'openingDate', 40) &&
+        isOptString(data, 'deadline', 40) &&
+        (!('sourceUrl' in data) || isSafeUrl(data.sourceUrl)) &&
+        (!('applicationUrl' in data) || isSafeUrl(data.applicationUrl)) &&
+        isOptString(data, 'sourcePublicationDate', 40) &&
+        isOptString(data, 'dateDiscovered', 40) &&
+        isOptString(data, 'lastCheckedDate', 40) &&
+        data.verificationStatus in ['Verified', 'Needs review', 'Official source cited', 'Demonstration record'] &&
+        data.status in ['Open', 'Closing soon', 'Expired', 'Rolling application', 'Upcoming', 'Under review', 'Suspended'] &&
+        data.featured is bool &&
+        data.published is bool &&
+        data.isDemo is bool &&
+        isOptStringArray(data, 'tags', 10) &&
+        isOptString(data, 'educationLevel', 80) &&
+        (!('workMode' in data) || data.workMode in ['Remote', 'On-site', 'Hybrid', 'Online', 'Not specified by the source']) &&
+        data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidResource(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'category', 'description', 'author', 'fileType',
+          'published', 'featured', 'isDemo', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'title', 'category', 'description', 'author', 'fileType',
+          'contentMarkdown', 'externalUrl', 'publicationDate', 'tags', 'language',
+          'featured', 'published', 'isDemo', 'createdAt', 'updatedAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 160 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 200 &&
+        data.category in [
+          'Organisational Development', 'Project Management', 'Monitoring and Evaluation',
+          'Financial Management', 'Safeguarding and Protection', 'Communication and Visibility',
+          'Development Knowledge'
+        ] &&
+        data.description is string && data.description.size() <= 1500 &&
+        data.author is string && data.author.size() <= 180 &&
+        data.fileType in ['PDF', 'DOCX', 'XLSX', 'Guide'] &&
+        isOptString(data, 'contentMarkdown', 15000) &&
+        (!('externalUrl' in data) || isSafeUrl(data.externalUrl)) &&
+        isOptString(data, 'publicationDate', 40) &&
+        isOptStringArray(data, 'tags', 10) &&
+        isOptString(data, 'language', 40) &&
+        data.featured is bool &&
+        data.published is bool &&
+        data.isDemo is bool;
+    }
+
+    function isValidAIDiscovery(data) {
+      return data.keys().hasAll(['query', 'title', 'organisation', 'category', 'description', 'reviewStatus', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly([
+          'query', 'title', 'organisation', 'category', 'description',
+          'eligibleCountries', 'nigeriaEligibility', 'applicantType',
+          'fundingAmount', 'currency', 'deadline', 'applicationUrl', 'sourceUrl',
+          'sourceTitle', 'recommendedVerification', 'requirements', 'benefits',
+          'groundingSources', 'duplicateAlert', 'reviewStatus', 'adminNotes',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.query is string && data.query.size() <= 300 &&
+        data.title is string && data.title.size() <= 240 &&
+        data.organisation is string && data.organisation.size() <= 180 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.description is string && data.description.size() <= 2500 &&
+        isOptStringArray(data, 'eligibleCountries', 20) &&
+        isOptString(data, 'nigeriaEligibility', 80) &&
+        isOptStringArray(data, 'applicantType', 10) &&
+        isOptString(data, 'fundingAmount', 120) &&
+        isOptString(data, 'currency', 20) &&
+        isOptString(data, 'deadline', 60) &&
+        (!('applicationUrl' in data) || isSafeUrl(data.applicationUrl)) &&
+        (!('sourceUrl' in data) || isSafeUrl(data.sourceUrl)) &&
+        isOptString(data, 'sourceTitle', 220) &&
+        isOptString(data, 'recommendedVerification', 80) &&
+        isOptStringArray(data, 'requirements', 15) &&
+        isOptStringArray(data, 'benefits', 15) &&
+        (!('groundingSources' in data) || (data.groundingSources is list && data.groundingSources.size() <= 20)) &&
+        isOptString(data, 'duplicateAlert', 300) &&
+        data.reviewStatus in ['pending_review', 'approved', 'rejected'] &&
+        isOptString(data, 'adminNotes', 1000) &&
+        data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidDiscoverySchedule(data) {
+      return data.keys().hasAll(['name', 'query', 'category', 'frequency', 'enabled', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'query', 'category', 'country', 'frequency', 'enabled', 'lastRunAt', 'createdBy', 'createdAt']) &&
+        data.name is string && data.name.size() <= 140 &&
+        data.query is string && data.query.size() <= 260 &&
+        data.category is string && data.category.size() <= 60 &&
+        isOptString(data, 'country', 80) &&
+        data.frequency in ['daily', 'weekly', 'manual'] &&
+        data.enabled is bool &&
+        isOptString(data, 'lastRunAt', 40) &&
+        data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'organisation', 'description',
+          'officialWebsite', 'applicationUrl', 'submitterName', 'submitterEmail',
+          'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'organisation', 'description',
+          'officialWebsite', 'applicationUrl', 'deadline', 'eligibleCountries',
+          'contactInfo', 'supportingInfo', 'submitterName', 'submitterEmail',
+          'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 220 &&
+        data.category in ['Grants', 'Scholarships', 'Jobs', 'Fellowships', 'Training', 'Calls', 'Events', 'International Days'] &&
+        data.organisation is string && data.organisation.size() >= 2 && data.organisation.size() <= 180 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 4000 &&
+        isSafeUrl(data.officialWebsite) &&
+        isSafeUrl(data.applicationUrl) &&
+        isOptString(data, 'deadline', 60) &&
+        isOptString(data, 'eligibleCountries', 300) &&
+        isOptString(data, 'contactInfo', 200) &&
+        isOptString(data, 'supportingInfo', 1500) &&
+        data.submitterName is string && data.submitterName.size() >= 2 && data.submitterName.size() <= 120 &&
+        data.submitterEmail is string && data.submitterEmail.size() >= 5 && data.submitterEmail.size() <= 200 &&
+        data.status in ['pending_review', 'approved', 'rejected'] &&
+        isOptString(data, 'adminNotes', 1000);
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['opportunityId', 'opportunityTitle', 'reason', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['opportunityId', 'opportunityTitle', 'reason', 'details', 'reporterEmail', 'status', 'createdAt']) &&
+        data.opportunityId is string && data.opportunityId.size() <= 128 &&
+        data.opportunityTitle is string && data.opportunityTitle.size() <= 220 &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 120 &&
+        isOptString(data, 'details', 1000) &&
+        isOptString(data, 'reporterEmail', 200) &&
+        data.status in ['open', 'resolved', 'dismissed'];
+    }
+
+    function isValidSavedOpportunity(data, uid) {
+      return data.keys().hasAll(['opportunityId', 'title', 'organisation', 'category', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly([
+          'opportunityId', 'title', 'organisation', 'category', 'slug',
+          'deadline', 'status', 'notes', 'reminderDays', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == uid &&
+        isValidId(data.opportunityId) &&
+        data.title is string && data.title.size() <= 220 &&
+        data.organisation is string && data.organisation.size() <= 180 &&
+        data.category is string && data.category.size() <= 60 &&
+        isOptString(data, 'slug', 160) &&
+        isOptString(data, 'deadline', 40) &&
+        isOptString(data, 'status', 60) &&
+        isOptString(data, 'notes', 2000) &&
+        (!('reminderDays' in data) || (data.reminderDays is list && data.reminderDays.size() <= 4));
+    }
+
+    function isValidRecentlyViewed(data, uid) {
+      return data.keys().hasAll(['opportunityId', 'title', 'organisation', 'category', 'slug', 'ownerId', 'viewedAt']) &&
+        data.keys().hasOnly(['opportunityId', 'title', 'organisation', 'category', 'slug', 'ownerId', 'viewedAt']) &&
+        data.ownerId == uid &&
+        isValidId(data.opportunityId) &&
+        data.title is string && data.title.size() <= 220 &&
+        data.organisation is string && data.organisation.size() <= 180 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.slug is string && data.slug.size() <= 160;
+    }
+
+    function isValidAIConversation(data, uid) {
+      return data.keys().hasAll(['title', 'messages', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'messages', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.ownerId == uid &&
+        data.title is string && data.title.size() <= 180 &&
+        data.messages is list && data.messages.size() <= 40;
+    }
+
+    function isValidAIDocument(data, uid) {
+      return data.keys().hasAll(['toolType', 'title', 'content', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['toolType', 'title', 'content', 'budgetCurrency', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.ownerId == uid &&
+        data.toolType in ['proposal', 'concept_note', 'budget', 'logframe', 'report', 'policy', 'strategic_plan'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 220 &&
+        data.content is string && data.content.size() <= 40000 &&
+        isOptString(data, 'budgetCurrency', 10);
+    }
+
+    function isValidSubscriber(data) {
+      return data.keys().hasAll(['name', 'email', 'audienceType', 'preferredCategories', 'active', 'consentGiven', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'audienceType', 'preferredCategories', 'active', 'consentGiven', 'createdAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
+        data.audienceType in ['individual', 'ngo', 'both'] &&
+        data.preferredCategories is list && data.preferredCategories.size() <= 10 &&
+        (data.preferredCategories.size() == 0 || data.preferredCategories[0] is string) &&
+        data.active is bool &&
+        data.consentGiven == true;
+    }
+
+    function isValidUnsubscribe(data) {
+      return data.keys().hasAll(['email', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'reason', 'status', 'createdAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
+        isOptString(data, 'reason', 400) &&
+        data.status in ['pending', 'processed'];
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll(['subject', 'bodyMarkdown', 'status', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['subject', 'intro', 'bodyMarkdown', 'featuredIds', 'status', 'scheduledDate', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 200 &&
+        isOptString(data, 'intro', 1500) &&
+        data.bodyMarkdown is string && data.bodyMarkdown.size() <= 15000 &&
+        isOptStringArray(data, 'featuredIds', 15) &&
+        data.status in ['draft', 'scheduled', 'sent'] &&
+        isOptString(data, 'scheduledDate', 40) &&
+        data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['kind', 'title', 'body', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['kind', 'title', 'body', 'active', 'createdAt']) &&
+        data.kind in ['banner', 'faq', 'notice'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.body is string && data.body.size() <= 1500 &&
+        data.active is bool;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'action', 'targetType', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        data.actorUid == request.auth.uid &&
+        data.actorEmail is string && data.actorEmail.size() <= 200 &&
+        data.action is string && data.action.size() <= 120 &&
+        data.targetType is string && data.targetType.size() <= 80 &&
+        isOptString(data, 'targetId', 160) &&
+        data.summary is string && data.summary.size() <= 500;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['eventType', 'createdAt']) &&
+        data.keys().hasOnly(['eventType', 'category', 'targetId', 'label', 'createdAt']) &&
+        data.eventType in ['view', 'click', 'search', 'download', 'ai_query', 'save'] &&
+        isOptString(data, 'category', 80) &&
+        isOptString(data, 'targetId', 160) &&
+        isOptString(data, 'label', 180);
+    }
+
+    function isValidOnlineOpportunity(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'organisation', 'category', 'shortDescription',
+          'nigeriaEligibility', 'deadline', 'sourceUrl', 'applicationUrl',
+          'verificationStatus', 'published', 'discoveredAt', 'createdBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'title', 'organisation', 'category', 'shortDescription',
+          'nigeriaEligibility', 'deadline', 'sourceUrl', 'applicationUrl',
+          'sourceTitle', 'searchQuery', 'groundingSources', 'verificationStatus',
+          'published', 'discoveredAt', 'createdBy', 'createdAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 140 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 220 &&
+        data.organisation is string && data.organisation.size() >= 2 && data.organisation.size() <= 180 &&
+        data.category in ['Grants', 'Scholarships', 'Jobs', 'Fellowships', 'Training', 'Calls', 'Events', 'International Days'] &&
+        data.shortDescription is string && data.shortDescription.size() <= 500 &&
+        data.nigeriaEligibility in ['Eligible', 'Potentially eligible', 'Not eligible', 'Not specified by the source'] &&
+        data.deadline is string && data.deadline.size() <= 60 &&
+        isSafeUrl(data.sourceUrl) &&
+        isSafeUrl(data.applicationUrl) &&
+        isOptString(data, 'sourceTitle', 220) &&
+        isOptString(data, 'searchQuery', 260) &&
+        (!('groundingSources' in data) || (data.groundingSources is list && data.groundingSources.size() <= 15)) &&
+        data.verificationStatus == 'Official source cited' &&
+        data.published == true &&
+        data.discoveredAt is string && data.discoveredAt.size() <= 40 &&
+        data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidAppMeta(data) {
+      return data.keys().hasAll(['demoSeeded', 'updatedAt']) &&
+        data.keys().hasOnly(['demoSeeded', 'updatedAt']) &&
+        data.demoSeeded is bool;
+    }
+
+    function isValidPlatform(data) {
+      return data.keys().hasAll([
+          'slug', 'name', 'url', 'category', 'audience', 'cost',
+          'nigeriaFocus', 'description', 'featured', 'published',
+          'createdBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'name', 'url', 'category', 'audience', 'cost',
+          'nigeriaFocus', 'description', 'tags', 'featured', 'published',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 140 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+        isSafeUrl(data.url) && data.url.size() >= 8 &&
+        data.category in [
+          'Grant & Donor Portals',
+          'Scholarships & Fellowships',
+          'NGO, UN & Development Jobs',
+          'Free Learning & Toolkits',
+          'Nigerian Regulatory & Compliance',
+          'African Opportunity Aggregators'
+        ] &&
+        data.audience is string && data.audience.size() >= 2 && data.audience.size() <= 160 &&
+        data.cost in ['Free', 'Freemium', 'Official Portal'] &&
+        data.nigeriaFocus is bool &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 800 &&
+        isOptStringArray(data, 'tags', 10) &&
+        data.featured is bool &&
+        data.published is bool &&
+        data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    // ---- Collection Rules ----
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isSuperAdmin() && isValidAdminRole(incoming()) &&
+        incoming().uid == uid && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isSuperAdmin() && isValidAdminRole(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']);
+      allow delete: if isValidId(uid) && isSuperAdmin();
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isSelf(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isSelf(uid) && isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'user' &&
+        incoming().suspended == false &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isSelf(uid) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'accountType', 'country', 'state', 'address', 'phoneNumber', 'educationLevel',
+            'interests', 'preferredCategories', 'careerInterests',
+            'organisationName', 'organisationEmail', 'organisationWebsite',
+            'registrationStatus', 'cacNumber', 'yearEstablished', 'organisationSize',
+            'organisationType', 'targetBeneficiaries', 'previousExperience',
+            'organisationDescription', 'emailReminders', 'newsletterOptIn',
+            'consentAccepted', 'updatedAt'
+          ])) ||
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'suspended', 'updatedAt'])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['suspended', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && (isSelf(uid) || isSuperAdmin());
+
+      match /savedOpportunities/{opportunityId} {
+        allow get: if isValidId(uid) && isValidId(opportunityId) && (isSelf(uid) || isAdmin());
+        allow list: if isSelf(uid) || isAdmin();
+        allow create: if isValidId(uid) && isValidId(opportunityId) && isSelf(uid) &&
+          isValidSavedOpportunity(incoming(), uid) && incoming().createdAt == request.time;
+        allow update: if isValidId(uid) && isValidId(opportunityId) && isSelf(uid) &&
+          isValidSavedOpportunity(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'reminderDays', 'status', 'deadline', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(opportunityId) && (isSelf(uid) || isAdmin());
+      }
+
+      match /recentlyViewed/{opportunityId} {
+        allow get: if isValidId(uid) && isValidId(opportunityId) && (isSelf(uid) || isAdmin());
+        allow list: if isSelf(uid) || isAdmin();
+        allow create: if isValidId(uid) && isValidId(opportunityId) && isSelf(uid) &&
+          isValidRecentlyViewed(incoming(), uid) && incoming().viewedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(opportunityId) && isSelf(uid) &&
+          isValidRecentlyViewed(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().viewedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'organisation', 'category', 'slug', 'viewedAt']);
+        allow delete: if isValidId(uid) && isValidId(opportunityId) && (isSelf(uid) || isAdmin());
+      }
+
+      match /aiConversations/{conversationId} {
+        allow get: if isValidId(uid) && isValidId(conversationId) && (isSelf(uid) || isAdmin());
+        allow list: if isSelf(uid) || isAdmin();
+        allow create: if isValidId(uid) && isValidId(conversationId) && isSelf(uid) &&
+          isValidAIConversation(incoming(), uid) && incoming().createdAt == request.time;
+        allow update: if isValidId(uid) && isValidId(conversationId) && isSelf(uid) &&
+          isValidAIConversation(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messages', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(conversationId) && (isSelf(uid) || isAdmin());
+      }
+
+      match /aiDocuments/{documentId} {
+        allow get: if isValidId(uid) && isValidId(documentId) && (isSelf(uid) || isAdmin());
+        allow list: if isSelf(uid) || isAdmin();
+        allow create: if isValidId(uid) && isValidId(documentId) && isSelf(uid) &&
+          isValidAIDocument(incoming(), uid) && incoming().createdAt == request.time;
+        allow update: if isValidId(uid) && isValidId(documentId) && isSelf(uid) &&
+          isValidAIDocument(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'budgetCurrency', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(documentId) && (isSelf(uid) || isAdmin());
+      }
+    }
+
+    match /opportunities/{opportunityId} {
+      allow get: if isValidId(opportunityId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(opportunityId) && isAdmin() && isValidOpportunity(incoming()) &&
+        incoming().createdBy == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(opportunityId) && isAdmin() && isValidOpportunity(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'shortDescription', 'fullDescription', 'category', 'subcategory',
+          'organisation', 'countryOfOrigin', 'eligibleCountries', 'nigeriaEligibility',
+          'applicationType', 'targetAudience', 'orgEligibility', 'individualEligibility',
+          'minQualification', 'ageRequirement', 'fundingAmount', 'currency', 'fundingType',
+          'benefits', 'requiredDocuments', 'applicationInstructions', 'openingDate', 'deadline',
+          'sourceUrl', 'applicationUrl', 'sourcePublicationDate', 'dateDiscovered', 'lastCheckedDate',
+          'verificationStatus', 'status', 'featured', 'published', 'isDemo', 'tags',
+          'educationLevel', 'workMode', 'updatedAt'
+        ]);
+      allow delete: if isValidId(opportunityId) && isAdmin();
+    }
+
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(resourceId) && isAdmin() && isValidResource(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(resourceId) && isAdmin() && isValidResource(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'category', 'description', 'author', 'fileType',
+          'contentMarkdown', 'externalUrl', 'publicationDate', 'tags', 'language',
+          'featured', 'published', 'isDemo', 'updatedAt'
+        ]);
+      allow delete: if isValidId(resourceId) && isAdmin();
+    }
+
+    match /aiDiscoveries/{discoveryId} {
+      allow get: if isValidId(discoveryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(discoveryId) && isAdmin() && isValidAIDiscovery(incoming()) &&
+        incoming().createdBy == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(discoveryId) && isAdmin() && isValidAIDiscovery(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'organisation', 'category', 'description', 'eligibleCountries',
+          'nigeriaEligibility', 'applicantType', 'fundingAmount', 'currency',
+          'deadline', 'applicationUrl', 'sourceUrl', 'reviewStatus', 'adminNotes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(discoveryId) && isAdmin();
+    }
+
+    match /discoverySchedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(scheduleId) && isAdmin() && isValidDiscoverySchedule(incoming()) &&
+        incoming().createdBy == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(scheduleId) && isAdmin() && isValidDiscoverySchedule(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'query', 'category', 'country', 'frequency', 'enabled', 'lastRunAt']);
+      allow delete: if isValidId(scheduleId) && isAdmin();
+    }
+
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(submissionId) && isValidSubmission(incoming()) &&
+        incoming().status == 'pending_review' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(submissionId) && isAdmin() && isValidSubmission(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']);
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId) && isValidReport(incoming()) &&
+        incoming().status == 'open' && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() && isValidReport(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /newsletterSubscribers/{subscriberId} {
+      allow get: if isValidId(subscriberId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(subscriberId) && isValidSubscriber(incoming()) &&
+        incoming().active == true && incoming().createdAt == request.time;
+      allow update: if isValidId(subscriberId) && isAdmin() && isValidSubscriber(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['active', 'preferredCategories', 'audienceType']);
+      allow delete: if isValidId(subscriberId) && isAdmin();
+    }
+
+    match /unsubscribeRequests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId) && isValidUnsubscribe(incoming()) &&
+        incoming().status == 'pending' && incoming().createdAt == request.time;
+      allow update: if isValidId(requestId) && isAdmin() && isValidUnsubscribe(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    match /newsletterCampaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(campaignId) && isAdmin() && isValidCampaign(incoming()) &&
+        incoming().createdBy == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(campaignId) && isAdmin() && isValidCampaign(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'intro', 'bodyMarkdown', 'featuredIds', 'status', 'scheduledDate', 'updatedAt']);
+      allow delete: if isValidId(campaignId) && isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'body', 'active']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /analyticsEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /onlineOpportunities/{opportunityId} {
+      allow get: if isValidId(opportunityId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(opportunityId) && isSignedIn() && isValidOnlineOpportunity(incoming()) &&
+        incoming().createdBy == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(opportunityId) && isAdmin();
+      allow delete: if isValidId(opportunityId) && isAdmin();
+    }
+
+    match /platforms/{platformId} {
+      allow get: if isValidId(platformId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(platformId) && isAdmin() && isValidPlatform(incoming()) &&
+        incoming().createdBy == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(platformId) && isAdmin() && isValidPlatform(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'name', 'url', 'category', 'audience', 'cost',
+          'nigeriaFocus', 'description', 'tags', 'featured', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(platformId) && isAdmin();
+    }
+
+    match /appMeta/{metaId} {
+      allow get: if isValidId(metaId);
+      allow list: if false;
+      allow create, update: if isValidId(metaId) && isAdmin() && isValidAppMeta(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

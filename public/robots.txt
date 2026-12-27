@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Allow: /opportunities
+Allow: /resources
+Allow: /ai-assistant
+Allow: /about
+Allow: /submit
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: /sitemap.xml

@@ -1,0 +1,6 @@
+{
+  "name": "CCAPAD Opportunity Hub",
+  "description": "AI-powered global opportunities, NGO development tools, and capacity-building resource platform for Nigerian organisations and individuals by CCAPAD.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

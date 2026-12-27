@@ -1,0 +1,453 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authorized administrative staff record and RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "editor", "reviewer"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile supporting Individual and NGO modes.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "accountType": { "type": "string", "enum": ["individual", "ngo"] },
+        "role": { "type": "string", "enum": ["user", "reviewer", "editor", "admin", "super_admin"] },
+        "suspended": { "type": "boolean" },
+        "country": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phoneNumber": { "type": "string", "maxLength": 40 },
+        "educationLevel": { "type": "string", "maxLength": 80 },
+        "interests": { "type": "array" },
+        "preferredCategories": { "type": "array" },
+        "careerInterests": { "type": "string", "maxLength": 400 },
+        "organisationName": { "type": "string", "maxLength": 180 },
+        "organisationEmail": { "type": "string", "maxLength": 200 },
+        "organisationWebsite": { "type": "string", "maxLength": 300 },
+        "registrationStatus": { "type": "string", "maxLength": 80 },
+        "cacNumber": { "type": "string", "maxLength": 60 },
+        "yearEstablished": { "type": "string", "maxLength": 10 },
+        "organisationSize": { "type": "string", "maxLength": 60 },
+        "organisationType": { "type": "string", "maxLength": 80 },
+        "targetBeneficiaries": { "type": "string", "maxLength": 300 },
+        "previousExperience": { "type": "string", "maxLength": 1000 },
+        "organisationDescription": { "type": "string", "maxLength": 1500 },
+        "emailReminders": { "type": "boolean" },
+        "newsletterOptIn": { "type": "boolean" },
+        "consentAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "accountType", "role", "suspended", "createdAt"]
+    },
+    "Opportunity": {
+      "title": "Opportunity",
+      "description": "Structured grant, scholarship, job, fellowship, training, call, or event record.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 160, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "maxLength": 220 },
+        "shortDescription": { "type": "string", "maxLength": 400 },
+        "fullDescription": { "type": "string", "maxLength": 8000 },
+        "category": { "type": "string", "enum": ["Grants", "Scholarships", "Jobs", "Fellowships", "Training", "Calls", "Events", "International Days"] },
+        "subcategory": { "type": "string", "maxLength": 120 },
+        "organisation": { "type": "string", "maxLength": 180 },
+        "countryOfOrigin": { "type": "string", "maxLength": 100 },
+        "eligibleCountries": { "type": "array" },
+        "nigeriaEligibility": { "type": "string", "enum": ["Eligible", "Potentially eligible", "Not eligible", "Not specified by the source"] },
+        "applicationType": { "type": "string", "maxLength": 80 },
+        "targetAudience": { "type": "array" },
+        "orgEligibility": { "type": "string", "maxLength": 1000 },
+        "individualEligibility": { "type": "string", "maxLength": 1000 },
+        "minQualification": { "type": "string", "maxLength": 200 },
+        "ageRequirement": { "type": "string", "maxLength": 120 },
+        "fundingAmount": { "type": "string", "maxLength": 120 },
+        "currency": { "type": "string", "maxLength": 20 },
+        "fundingType": { "type": "string", "maxLength": 80 },
+        "benefits": { "type": "array" },
+        "requiredDocuments": { "type": "array" },
+        "applicationInstructions": { "type": "string", "maxLength": 2500 },
+        "openingDate": { "type": "string", "maxLength": 40 },
+        "deadline": { "type": "string", "maxLength": 40 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "applicationUrl": { "type": "string", "maxLength": 500 },
+        "sourcePublicationDate": { "type": "string", "maxLength": 40 },
+        "dateDiscovered": { "type": "string", "maxLength": 40 },
+        "lastCheckedDate": { "type": "string", "maxLength": 40 },
+        "verificationStatus": { "type": "string", "enum": ["Verified", "Needs review", "Official source cited", "Demonstration record"] },
+        "status": { "type": "string", "enum": ["Open", "Closing soon", "Expired", "Rolling application", "Upcoming", "Under review", "Suspended"] },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "tags": { "type": "array" },
+        "educationLevel": { "type": "string", "maxLength": 80 },
+        "workMode": { "type": "string", "enum": ["Remote", "On-site", "Hybrid", "Online", "Not specified by the source"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "shortDescription", "fullDescription", "category", "organisation", "nigeriaEligibility", "verificationStatus", "status", "published", "featured", "isDemo", "createdBy", "createdAt"]
+    },
+    "Resource": {
+      "title": "Resource",
+      "description": "NGO capacity-building template, guide, or downloadable document.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 160, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["Organisational Development", "Project Management", "Monitoring and Evaluation", "Financial Management", "Safeguarding and Protection", "Communication and Visibility", "Development Knowledge"] },
+        "description": { "type": "string", "maxLength": 1500 },
+        "author": { "type": "string", "maxLength": 180 },
+        "fileType": { "type": "string", "enum": ["PDF", "DOCX", "XLSX", "Guide"] },
+        "contentMarkdown": { "type": "string", "maxLength": 15000 },
+        "externalUrl": { "type": "string", "maxLength": 500 },
+        "publicationDate": { "type": "string", "maxLength": 40 },
+        "tags": { "type": "array" },
+        "language": { "type": "string", "maxLength": 40 },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "category", "description", "author", "fileType", "published", "featured", "isDemo", "createdAt"]
+    },
+    "AIDiscovery": {
+      "title": "AIDiscovery",
+      "description": "Gemini Search Grounding discovery item awaiting admin review.",
+      "type": "object",
+      "properties": {
+        "query": { "type": "string", "maxLength": 300 },
+        "title": { "type": "string", "maxLength": 240 },
+        "organisation": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 2500 },
+        "eligibleCountries": { "type": "array" },
+        "nigeriaEligibility": { "type": "string", "maxLength": 80 },
+        "applicantType": { "type": "array" },
+        "fundingAmount": { "type": "string", "maxLength": 120 },
+        "currency": { "type": "string", "maxLength": 20 },
+        "deadline": { "type": "string", "maxLength": 60 },
+        "applicationUrl": { "type": "string", "maxLength": 500 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "sourceTitle": { "type": "string", "maxLength": 220 },
+        "recommendedVerification": { "type": "string", "maxLength": 80 },
+        "requirements": { "type": "array" },
+        "benefits": { "type": "array" },
+        "groundingSources": { "type": "array" },
+        "duplicateAlert": { "type": "string", "maxLength": 300 },
+        "reviewStatus": { "type": "string", "enum": ["pending_review", "approved", "rejected"] },
+        "adminNotes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["query", "title", "organisation", "category", "description", "reviewStatus", "createdBy", "createdAt"]
+    },
+    "DiscoverySchedule": {
+      "title": "DiscoverySchedule",
+      "description": "Configured schedule preset for AI discovery searches.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "query": { "type": "string", "maxLength": 260 },
+        "category": { "type": "string", "maxLength": 60 },
+        "country": { "type": "string", "maxLength": 80 },
+        "frequency": { "type": "string", "enum": ["daily", "weekly", "manual"] },
+        "enabled": { "type": "boolean" },
+        "lastRunAt": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "query", "category", "frequency", "enabled", "createdBy", "createdAt"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "External user opportunity submission awaiting administrator approval.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 220 },
+        "category": { "type": "string", "enum": ["Grants", "Scholarships", "Jobs", "Fellowships", "Training", "Calls", "Events", "International Days"] },
+        "organisation": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "officialWebsite": { "type": "string", "maxLength": 500 },
+        "applicationUrl": { "type": "string", "maxLength": 500 },
+        "deadline": { "type": "string", "maxLength": 60 },
+        "eligibleCountries": { "type": "string", "maxLength": 300 },
+        "contactInfo": { "type": "string", "maxLength": 200 },
+        "supportingInfo": { "type": "string", "maxLength": 1500 },
+        "submitterName": { "type": "string", "maxLength": 120 },
+        "submitterEmail": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["pending_review", "approved", "rejected"] },
+        "adminNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "organisation", "description", "officialWebsite", "applicationUrl", "submitterName", "submitterEmail", "status", "createdAt"]
+    },
+    "OpportunityReport": {
+      "title": "OpportunityReport",
+      "description": "User-submitted report flagging an expired or misleading listing.",
+      "type": "object",
+      "properties": {
+        "opportunityId": { "type": "string", "maxLength": 128 },
+        "opportunityTitle": { "type": "string", "maxLength": 220 },
+        "reason": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "reporterEmail": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["opportunityId", "opportunityTitle", "reason", "status", "createdAt"]
+    },
+    "SavedOpportunity": {
+      "title": "SavedOpportunity",
+      "description": "User bookmark with notes and deadline reminder offsets.",
+      "type": "object",
+      "properties": {
+        "opportunityId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 220 },
+        "organisation": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "maxLength": 60 },
+        "deadline": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "reminderDays": { "type": "array" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["opportunityId", "title", "organisation", "category", "ownerId", "createdAt"]
+    },
+    "RecentlyViewed": {
+      "title": "RecentlyViewed",
+      "description": "User recently viewed opportunity pointer.",
+      "type": "object",
+      "properties": {
+        "opportunityId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 220 },
+        "organisation": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "maxLength": 60 },
+        "slug": { "type": "string", "maxLength": 160 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "viewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["opportunityId", "title", "organisation", "category", "slug", "ownerId", "viewedAt"]
+    },
+    "AIConversation": {
+      "title": "AIConversation",
+      "description": "Private AI Opportunity Assistant conversation history.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 180 },
+        "messages": { "type": "array" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "messages", "ownerId", "createdAt"]
+    },
+    "AIDocument": {
+      "title": "AIDocument",
+      "description": "Private saved draft from the AI NGO Development Assistant.",
+      "type": "object",
+      "properties": {
+        "toolType": { "type": "string", "enum": ["proposal", "concept_note", "budget", "logframe", "report", "policy", "strategic_plan"] },
+        "title": { "type": "string", "maxLength": 220 },
+        "content": { "type": "string", "maxLength": 40000 },
+        "budgetCurrency": { "type": "string", "maxLength": 10 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["toolType", "title", "content", "ownerId", "createdAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Weekly Digest subscriber record with NDPA consent flag.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "audienceType": { "type": "string", "enum": ["individual", "ngo", "both"] },
+        "preferredCategories": { "type": "array" },
+        "active": { "type": "boolean" },
+        "consentGiven": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "audienceType", "preferredCategories", "active", "consentGiven", "createdAt"]
+    },
+    "UnsubscribeRequest": {
+      "title": "UnsubscribeRequest",
+      "description": "Public newsletter unsubscribe request queued for processing.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "reason": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "processed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "status", "createdAt"]
+    },
+    "NewsletterCampaign": {
+      "title": "NewsletterCampaign",
+      "description": "Admin-managed weekly opportunity digest campaign.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string", "maxLength": 200 },
+        "intro": { "type": "string", "maxLength": 1500 },
+        "bodyMarkdown": { "type": "string", "maxLength": 15000 },
+        "featuredIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "sent"] },
+        "scheduledDate": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "bodyMarkdown", "status", "createdBy", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Homepage banner, notice, or FAQ managed by admins.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["banner", "faq", "notice"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "body": { "type": "string", "maxLength": 1500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kind", "title", "body", "active", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative action log.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetType", "summary", "createdAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Privacy-respecting platform usage event.",
+      "type": "object",
+      "properties": {
+        "eventType": { "type": "string", "enum": ["view", "click", "search", "download", "ai_query", "save"] },
+        "category": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 160 },
+        "label": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "createdAt"]
+    },
+    "OnlineOpportunity": {
+      "title": "OnlineOpportunity",
+      "description": "Shared AI & Google Search grounded opportunity saved to the website database and visible to all users.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "maxLength": 220 },
+        "organisation": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "enum": ["Grants", "Scholarships", "Jobs", "Fellowships", "Training", "Calls", "Events", "International Days"] },
+        "shortDescription": { "type": "string", "maxLength": 500 },
+        "nigeriaEligibility": { "type": "string", "enum": ["Eligible", "Potentially eligible", "Not eligible", "Not specified by the source"] },
+        "deadline": { "type": "string", "maxLength": 60 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "applicationUrl": { "type": "string", "maxLength": 500 },
+        "sourceTitle": { "type": "string", "maxLength": 220 },
+        "searchQuery": { "type": "string", "maxLength": 260 },
+        "groundingSources": { "type": "array" },
+        "verificationStatus": { "type": "string", "enum": ["Official source cited"] },
+        "published": { "type": "boolean" },
+        "discoveredAt": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "organisation", "category", "shortDescription", "nigeriaEligibility", "deadline", "sourceUrl", "applicationUrl", "verificationStatus", "published", "discoveredAt", "createdBy", "createdAt"]
+    },
+    "Platform": {
+      "title": "Platform",
+      "description": "Curated external grant, scholarship, job, learning, or regulatory platform listed on the Resources page.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "url": { "type": "string", "maxLength": 500 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Grant & Donor Portals",
+            "Scholarships & Fellowships",
+            "NGO, UN & Development Jobs",
+            "Free Learning & Toolkits",
+            "Nigerian Regulatory & Compliance",
+            "African Opportunity Aggregators"
+          ]
+        },
+        "audience": { "type": "string", "maxLength": 160 },
+        "cost": { "type": "string", "enum": ["Free", "Freemium", "Official Portal"] },
+        "nigeriaFocus": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 800 },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "url", "category", "audience", "cost", "nigeriaFocus", "description", "featured", "published", "createdBy", "createdAt"]
+    },
+    "AppMeta": {
+      "title": "AppMeta",
+      "description": "Application initialization flags such as one-time demo seeding marker.",
+      "type": "object",
+      "properties": {
+        "demoSeeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["demoSeeded", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": "AdminRole", "description": "Authorized admin role records" },
+    "/users/{uid}": { "schema": "UserProfile", "description": "Private user and NGO profiles" },
+    "/users/{uid}/savedOpportunities/{opportunityId}": { "schema": "SavedOpportunity", "description": "Bookmarked opportunities with notes and reminders" },
+    "/users/{uid}/recentlyViewed/{opportunityId}": { "schema": "RecentlyViewed", "description": "Recently viewed opportunity history" },
+    "/users/{uid}/aiConversations/{conversationId}": { "schema": "AIConversation", "description": "Private AI Opportunity Assistant chat history" },
+    "/users/{uid}/aiDocuments/{documentId}": { "schema": "AIDocument", "description": "Private saved NGO Studio AI drafts" },
+    "/opportunities/{opportunityId}": { "schema": "Opportunity", "description": "Opportunity discovery listings" },
+    "/onlineOpportunities/{opportunityId}": { "schema": "OnlineOpportunity", "description": "Shared AI & Google Search grounded opportunities visible to all users" },
+    "/resources/{resourceId}": { "schema": "Resource", "description": "NGO Resource Centre documents and templates" },
+    "/platforms/{platformId}": { "schema": "Platform", "description": "Essential external opportunity, learning, and compliance platforms directory" },
+    "/aiDiscoveries/{discoveryId}": { "schema": "AIDiscovery", "description": "Pending Gemini Search Grounding discoveries" },
+    "/discoverySchedules/{scheduleId}": { "schema": "DiscoverySchedule", "description": "AI discovery schedule presets" },
+    "/submissions/{submissionId}": { "schema": "Submission", "description": "External user opportunity submissions" },
+    "/reports/{reportId}": { "schema": "OpportunityReport", "description": "Reported opportunity flags" },
+    "/newsletterSubscribers/{subscriberId}": { "schema": "NewsletterSubscriber", "description": "Weekly digest subscribers" },
+    "/unsubscribeRequests/{requestId}": { "schema": "UnsubscribeRequest", "description": "Newsletter unsubscribe requests" },
+    "/newsletterCampaigns/{campaignId}": { "schema": "NewsletterCampaign", "description": "Weekly digest campaigns" },
+    "/announcements/{announcementId}": { "schema": "Announcement", "description": "Homepage banners, notices, and FAQs" },
+    "/auditLogs/{logId}": { "schema": "AuditLog", "description": "Immutable admin audit log" },
+    "/analyticsEvents/{eventId}": { "schema": "AnalyticsEvent", "description": "Anonymized usage analytics events" },
+    "/appMeta/{metaId}": { "schema": "AppMeta", "description": "One-time setup and seeding sentinel" }
+  }
+}
